@@ -110,6 +110,16 @@ jobs:
           if [ "$HAS_DB_INPUT" = "1" ]; then EXTRA="--db-url $DATABASE_URL"; fi
           node scripts/build-exe.mjs --target node24-win-x64 --output dist/ALGBOOKS.exe $EXTRA
 
+      # .env ملف مخفي (يبدأ بـ '.') — upload-artifact@v4 يستبعده افتراضياً
+      # ما لم يُفعَّل include-hidden-files
+      - name: Verify bundled files
+        run: |
+          ls -la dist/
+          test -f dist/ALGBOOKS.exe || { echo "ALGBOOKS.exe مفقود!"; exit 1; }
+          if [ "$HAS_DB_INPUT" = "1" ]; then
+            test -f dist/.env || { echo "dist/.env مفقود!"; exit 1; }
+          fi
+
       - name: Upload EXE artifact
         uses: actions/upload-artifact@v4
         with:
@@ -119,6 +129,7 @@ jobs:
             dist/.env
           retention-days: 30
           if-no-files-found: error
+          include-hidden-files: true
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
