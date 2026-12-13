@@ -55,9 +55,13 @@ jobs:
         run: node scripts/resolve-db.mjs >> "$GITHUB_ENV"
 
       - name: Apply database schema
-        run: npx drizzle-kit push --force 2>&1 | tee schema.log
+        shell: bash
+        # --url يجعل push يستخدم DATABASE_URL الفعلي (وليس الرابط الثابت
+        # في drizzle.config.json) عند تشغيله ضد قاعدة خارجية مثل Neon
+        run: npx drizzle-kit push --force --url "$DATABASE_URL" 2>&1 | tee schema.log
 
       - name: Seed demo data
+        shell: bash
         run: npx tsx src/db/seed.ts 2>&1 | tee seed.log
 
       - name: Generate route types
