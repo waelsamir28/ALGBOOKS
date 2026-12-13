@@ -55,10 +55,10 @@ jobs:
         run: node scripts/resolve-db.mjs >> "$GITHUB_ENV"
 
       - name: Apply database schema
-        run: npx drizzle-kit push --force
+        run: npx drizzle-kit push --force 2>&1 | tee schema.log
 
       - name: Seed demo data
-        run: npx tsx src/db/seed.ts
+        run: npx tsx src/db/seed.ts 2>&1 | tee seed.log
 
       - name: Generate route types
         run: npx next typegen
@@ -131,6 +131,8 @@ jobs:
           path: |
             exe-build.log
             exe-smoke.log
+            schema.log
+            seed.log
           if-no-files-found: ignore
           retention-days: 14
 
@@ -139,7 +141,7 @@ jobs:
         if: failure()
         run: |
           mkdir -p ci-logs
-          cp -f exe-build.log exe-smoke.log ci-logs/ 2>/dev/null || true
+          cp -f exe-build.log exe-smoke.log schema.log seed.log ci-logs/ 2>/dev/null || true
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B ci-logs
