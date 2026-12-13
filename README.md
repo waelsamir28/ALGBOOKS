@@ -82,3 +82,36 @@ npm run build && npm run start   # أو npm run dev
 - يُعرض PDF داخل المتصفح (بديل PDFium/Foxit في نسخة الويب). زر «فتح في Foxit» موجود كإعداد مسار، والتنزيل/المعاينة متاحان فعلياً.
 - ملف SQLite غير مستخدم؛ البيانات مركزية في PostgreSQL، ما يمهّد للتوسع متعدد الأجهزة (API + Auth) دون تغيير منطق التسعير أو الواجهات.
 - لا يتم حذف بيانات المستخدم عند التحديث؛ الحذف آمن (soft delete) للمدرسين والكتب والأجزاء.
+
+## 7. بناء ملف EXE (GitHub Actions)
+
+يوجد ملف تنفيذي واحد `ALGBOOKS.exe` يحتوي خادم Next.js كامل + كل الواجهات، بلا الحاجة لتثبيت Node.js على جهاز المستخدم:
+
+```bash
+npm install
+npm run build                 # بناء Next (standalone)
+npm run build:exe             # توليد dist/ALGBOOKS.exe لـ Windows x64
+# للتحقق محلياً على Linux:
+node scripts/build-exe.mjs --target node24-linux-x64 --output dist/ALGBOOKS-linux
+```
+
+**التشغيل عبر GitHub Actions (الأوتوماتيكي):** عند كل دفع إلى `main` تنفذ ورقة العمل `.github/workflows/build.yml`:
+
+1. تثبيت التبعيات + تطبيق مخطط قاعدة البيانات + بيانات تجريبية + `typegen` + `tsc` + بناء الإنتاج.
+2. بناء نسخة linux من الـ exe وتشغيلها فعلياً ضد PostgreSQL واختبار `/api/health` (smoke test).
+3. بناء **`ALGBOOKS.exe`** (Windows x64) ورفعه كـ Artifact باسم **`ALGBOOKS-Windows-x64`** (يُحفظ 30 يوماً) — يُحمَّل من صفحة **Actions ← آخر نجاح ← Artifacts**.
+
+**تشغيل الـ exe على جهاز Windows:**
+
+1. يتطلب PostgreSQL يعمل (مثل أي نسخة من النظام) — ضع `DATABASE_URL` في ملف `.env` **بجانب** `ALGBOOKS.exe`:
+   ```
+   DATABASE_URL=postgresql://user:pass@localhost:5432/dbname
+   ```
+2. شغّل `ALGBOOKS.exe` (نقرة مزدوجة أو من الطرفية) ثم افتح المتصفح على `http://localhost:3000` (المنفذ عبر `PORT`).
+3. تُحفظ ملفات `.env` و`.data` (المستندات PDF والنسخ الاحتياطي) بجانب الملف التنفيذي.
+
+ملاحظات التنفيذ:
+
+- التغليف عبر `@yao-pkg/pkg` بوضع **SEA** (يعمل فوق نسخة Node.js رسمية مضمّنة، مضغوط Brotli).
+- حجم الملف ≈160 م.ب، ويُبنى من مخرجات `output: "standalone"` في Next.js.
+- اختبار تشغيل الـ exe محلياً على Linux متاح كما هو موضّح أعلاه.

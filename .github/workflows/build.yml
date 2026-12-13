@@ -9,6 +9,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     services:
       postgres:
         image: postgres:16
@@ -28,10 +29,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
 
       - name: Install dependencies
@@ -51,6 +52,44 @@ jobs:
 
       - name: Production build
         run: npm run build
+
+      # اختبار تشغيل فعلي للـ exe (نسخة linux) ضد قاعدة البيانات الحيّة:
+      # يتأكد أن كل شيء يعمل داخل الملف التنفيذي (VFS + الصفحات + API)
+      - name: Build EXE (Linux) + smoke test
+        run: |
+          node scripts/build-exe.mjs --target node24-linux-x64 --output dist/ALGBOOKS-linux
+          chmod +x dist/ALGBOOKS-linux
+          PORT=3999 ./dist/ALGBOOKS-linux > exe-smoke.log 2>&1 &
+          EXE_PID=$!
+          OK=""
+          for i in $(seq 1 30); do
+            sleep 2
+            if curl -sf http://127.0.0.1:3999/api/health | grep -q '"ok":true'; then
+              OK=1
+              break
+            fi
+          done
+          if [ -z "$OK" ]; then
+            echo "Smoke test failed — exe log:"
+            cat exe-smoke.log
+            kill $EXE_PID || true
+            exit 1
+          fi
+          curl -sf -o /dev/null http://127.0.0.1:3999/
+          echo "Smoke test passed ✔"
+          kill $EXE_PID || true
+
+      # الملف التنفيذي المطلوب: ALGBOOKS.exe لـ Windows x64
+      - name: Build EXE (Windows x64)
+        run: node scripts/build-exe.mjs --target node24-win-x64 --output dist/ALGBOOKS.exe
+
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ALGBOOKS-Windows-x64
+          path: dist/ALGBOOKS.exe
+          retention-days: 30
+          if-no-files-found: error
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4

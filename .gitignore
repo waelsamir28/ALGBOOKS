@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Next.js
+.next/
+next-env.d.ts
+
+# Build outputs / EXE
+dist/
+*.exe
+
+# Environment
+.env
+.env.local
+
+# Logs & misc
+*.log
+.DS_Store
+
+# TypeScript incremental cache
+tsconfig.tsbuildinfo
