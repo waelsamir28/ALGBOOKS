@@ -31,6 +31,8 @@ const output = argValue(
   "--output",
   path.join("dist", isWin ? "ALGBOOKS.exe" : "ALGBOOKS")
 );
+// DATABASE_URL يُضمَّن داخل الـ exe ويُكتب أيضاً كملف .env بجانبه
+const dbUrl = argValue("--db-url", "");
 
 const standaloneDir = path.join(root, ".next", "standalone");
 const stagingDir = path.join(root, "dist", "pkgroot");
@@ -108,6 +110,18 @@ fs.copyFileSync(
   path.join(root, "scripts", "exe-entry.cjs"),
   path.join(distDir, "entry.cjs")
 );
+
+if (dbUrl) {
+  // حقن DATABASE_URL في ملف الإقلاع داخل الـ exe
+  const entryPath = path.join(distDir, "entry.cjs");
+  let entry = fs.readFileSync(entryPath, "utf8");
+  entry = entry.replace('"@@DATABASE_URL@@"', () => JSON.stringify(dbUrl));
+  fs.writeFileSync(entryPath, entry);
+  // كتابة .env بجانب الملف التنفيذي (يُرفع مع الـ artifact) — يسمح
+  // للمستخدم بتغيير الاتصال دون إعادة بناء، ويُقدَّم على القيمة المضمَّنة
+  fs.writeFileSync(path.join(distDir, ".env"), `DATABASE_URL="${dbUrl}"\n`);
+  console.log("✓ تم تضمين DATABASE_URL داخل الـ exe + كتابة dist/.env");
+}
 
 // package.json مبسّط بلا تبعيات: يمنع الـ walker من مشي تبعيات جذر المشروع
 // (node_modules الضخم) — كل ما يحتاجه الـ exe موجود في dist/pkgroot/node_modules

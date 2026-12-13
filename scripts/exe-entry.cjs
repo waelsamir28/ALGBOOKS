@@ -65,6 +65,17 @@ try {
 process.env.NODE_ENV = "production";
 if (!process.env.PORT) process.env.PORT = "3000";
 
+// DATABASE_URL مضمَّن وقت بناء الـ exe (يحلّ محله ملف .env أو متغير البيئة
+// إن وُجدوا — القيمة المضمَّنة مجرد افتراضي يجعل البرنامج جاهزاً للتشغيل)
+const BAKED_DATABASE_URL = "@@DATABASE_URL@@";
+if (
+  !process.env.DATABASE_URL &&
+  BAKED_DATABASE_URL &&
+  BAKED_DATABASE_URL !== "@@DATABASE_URL@@"
+) {
+  process.env.DATABASE_URL = BAKED_DATABASE_URL;
+}
+
 console.log("==============================================");
 console.log("  ALG-BOOKS — نظام إدارة المكتبات التعليمية");
 console.log("==============================================");

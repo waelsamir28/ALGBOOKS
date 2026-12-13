@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      database_url:
+        description: "DATABASE_URL لقاعدة بيانات جاهزة يُضمَّن في exe وتُطبَّق عليه البيانات (اختياري)"
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -28,7 +33,10 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     env:
-      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/app_db
+      # عند التفعيل يدوياً (workflow_dispatch) يُستخدم الرابط الوارد ويُضمَّن
+      # في الـ exe؛ وإلا تُستخدم قاعدة PostgreSQL المحلية داخل الـ runner
+      DATABASE_URL: ${{ inputs.database_url != '' && inputs.database_url || 'postgresql://postgres:postgres@127.0.0.1:5432/app_db' }}
+      HAS_DB_INPUT: ${{ inputs.database_url != '' && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -40,6 +48,11 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      # تنظيف الرابط والتأكد من اسم القاعدة (يكتب النتيجة في GITHUB_ENV)
+      - name: Resolve database URL
+        if: env.HAS_DB_INPUT == '1'
+        run: node scripts/resolve-db.mjs >> "$GITHUB_ENV"
 
       - name: Apply database schema
         run: npx drizzle-kit push --force
@@ -60,7 +73,9 @@ jobs:
       # يتأكد أن كل شيء يعمل داخل الملف التنفيذي (VFS + الصفحات + API)
       - name: Build EXE (Linux) + smoke test
         run: |
-          node scripts/build-exe.mjs --target node24-linux-x64 --output dist/ALGBOOKS-linux > exe-build.log 2>&1 && BUILD_RC=0 || BUILD_RC=$?
+          EXTRA=""
+          if [ "$HAS_DB_INPUT" = "1" ]; then EXTRA="--db-url $DATABASE_URL"; fi
+          node scripts/build-exe.mjs --target node24-linux-x64 --output dist/ALGBOOKS-linux $EXTRA > exe-build.log 2>&1 && BUILD_RC=0 || BUILD_RC=$?
           cat exe-build.log
           if [ $BUILD_RC -ne 0 ]; then exit $BUILD_RC; fi
           chmod +x dist/ALGBOOKS-linux
@@ -86,13 +101,18 @@ jobs:
 
       # الملف التنفيذي المطلوب: ALGBOOKS.exe لـ Windows x64
       - name: Build EXE (Windows x64)
-        run: node scripts/build-exe.mjs --target node24-win-x64 --output dist/ALGBOOKS.exe
+        run: |
+          EXTRA=""
+          if [ "$HAS_DB_INPUT" = "1" ]; then EXTRA="--db-url $DATABASE_URL"; fi
+          node scripts/build-exe.mjs --target node24-win-x64 --output dist/ALGBOOKS.exe $EXTRA
 
       - name: Upload EXE artifact
         uses: actions/upload-artifact@v4
         with:
           name: ALGBOOKS-Windows-x64
-          path: dist/ALGBOOKS.exe
+          path: |
+            dist/ALGBOOKS.exe
+            dist/.env
           retention-days: 30
           if-no-files-found: error
 
