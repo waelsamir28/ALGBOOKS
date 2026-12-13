@@ -62,8 +62,13 @@ const PRUNE = new Set([
 let copied = 0;
 for (const entry of fs.readdirSync(standaloneDir)) {
   if (PRUNE.has(entry)) continue;
+  // verbatimSymlinks: true — نسخ الـ symlinks بنصها الأصلي (نسبية) بدل
+  // تحويلها لمسارات مطلقة تشير للمجلد الأصلي خارج التجميع. مثال:
+  // .next/node_modules/pg-<hash> -> ../../node_modules/pg يبقى داخل pkgroot
+  // فيمشي الـ walker على تبعيات pg (pg-types ...) بنفس مسار وقت التشغيل
   fs.cpSync(path.join(standaloneDir, entry), path.join(stagingDir, entry), {
     recursive: true,
+    verbatimSymlinks: true,
   });
   copied++;
 }
