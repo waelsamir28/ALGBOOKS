@@ -58,7 +58,7 @@ jobs:
         shell: bash
         # --url يجعل push يستخدم DATABASE_URL الفعلي (وليس الرابط الثابت
         # في drizzle.config.json) عند تشغيله ضد قاعدة خارجية مثل Neon
-        run: npx drizzle-kit push --force --url "$DATABASE_URL" 2>&1 | tee schema.log
+        run: npx drizzle-kit push --force --url "$DATABASE_URL" --dialect postgresql --schema ./src/db/schema.ts 2>&1 | tee schema.log
 
       - name: Seed demo data
         shell: bash
